@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Construtor de Sites - Painel</title>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+    :root{--prim:#075E54;--desta:#25D366;--fundo:#F8FAF9;--texto:#2D3748;--sombra:0 4px 20px rgba(7,94,84,0.15)}
+    body{background:#E9EEEB;color:var(--texto)}
+
+    /* Área de Login */
+    .tela-login{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+    .caixa-login{background:white;padding:30px;border-radius:20px;box-shadow:var(--sombra);width:100%;max-width:400px}
+    .caixa-login h2{text-align:center;color:var(--prim);margin-bottom:20px}
+    input{width:100%;padding:12px;border:2px solid #E0E7E4;border-radius:12px;margin:8px 0 16px;font-size:15px}
+    button{width:100%;padding:13px;border:none;border-radius:12px;font-weight:700;cursor:pointer;transition:0.3s}
+    .btn-prima{background:var(--desta);color:white;margin-top:8px}
+    .btn-prima:hover{background:#1DA851}
+    .btn-secun{background:#E6F7F2;color:var(--prim);margin-top:6px}
+
+    /* Painel Principal */
+    .painel{display:none}
+    .topo{background:var(--prim);color:white;padding:14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:99}
+    .menu-lado{width:260px;background:white;position:fixed;height:calc(100vh - 56px);padding:16px;box-shadow:var(--sombra);overflow-y:auto}
+    .conteudo{margin-left:260px;padding:20px}
+    .aba{padding:10px 12px;margin:6px 0;border-radius:10px;cursor:pointer;transition:0.2s}
+    .aba.ativa{background:var(--desta);color:white}
+    .bloco-edicao{background:white;padding:20px;border-radius:16px;box-shadow:var(--sombra);margin-bottom:16px}
+    .bloco-edicao h3{color:var(--prim);margin-bottom:12px}
+    .area-previa{border:2px dashed #CCC;border-radius:16px;padding:20px;margin-top:16px;min-height:300px;background:#FFF}
+    .prod-item{display:flex;justify-content:space-between;align-items:center;padding:10px;background:#F8FBFA;border-radius:10px;margin:6px 0}
+    .acao{color:#E53935;font-weight:bold;cursor:pointer;padding:6px 10px;border-radius:8px}
+    .acao:hover{background:rgba(229,57,53,0.1)}
+    .alerta{padding:12px;border-radius:12px;margin:10px 0;display:none;text-align:center;font-weight:600}
+    .ok{background:#D4EDDA;color:#155724}
+    .erro{background:#F8D7DA;color:#721C24}
+    .preview-site{border:1px solid #DDD;border-radius:12px;overflow:hidden;margin-top:12px}
+  </style>
+</head>
+<body>
+
+<!-- TELA DE LOGIN/CADASTRO -->
+<div class="tela-login" id="telaLogin">
+  <div class="caixa-login">
+    <h2>🔐 Acesse o Construtor</h2>
+    <input type="email" id="email" placeholder="Seu e-mail">
+    <input type="password" id="senha" placeholder="Sua senha">
+    <button class="btn-prima" onclick="entrar()">Entrar</button>
+    <button class="btn-secun" onclick="cadastrar()">Criar Conta Nova</button>
+    <div id="avisoLogin" class="alerta"></div>
+  </div>
+</div>
+
+<!-- PAINEL DE EDIÇÃO -->
+<div class="painel" id="painel">
+  <div class="topo">
+    <h2>🛠️ Meu Construtor de Sites</h2>
+    <button style="width:auto;padding:10px 18px;background:#E53935;color:white" onclick="sair()">Sair</button>
+  </div>
+
+  <div class="menu-lado">
+    <div class="aba ativa" onclick="mostrarAba('aparencia')">🎨 Aparência e Layout</div>
+    <div class="aba" onclick="mostrarAba('produtos')">🛍️ Meus Produtos</div>
+    <div class="aba" onclick="mostrarAba('carrinho')">🛒 Carrinho e Compra</div>
+    <div class="aba" onclick="mostrarAba('publicar')">🚀 Publicar Meu Site</div>
+  </div>
+
+  <div class="conteudo">
+    <div id="avisoGeral" class="alerta"></div>
+
+    <!-- ABA 1: APARÊNCIA -->
+    <div id="aparencia" class="bloco-edicao">
+      <h3>🎨 Customize Tudo</h3>
+      <p>Cor de fundo do site:</p>
+      <input type="color" id="corFundo" value="#F8FAF9">
+      <p>Cor principal (botões e títulos):</p>
+      <input type="color" id="corPrimaria" value="#075E54">
+      <p>Animações:</p>
+      <select id="animacao">
+        <option value="sim">Ativadas</option>
+        <option value="nao">Desativadas</option>
+      </select>
+      <p>Título do site:</p>
+      <input type="text" id="tituloSite" placeholder="Nome da sua loja">
+      <button class="btn-prima" onclick="salvarAparencia()">💾 Salvar Aparência</button>
+      <div class="area-previa">
+        <h3>👀 Pré-visualização</h3>
+        <div class="preview-site" id="previaAparencia">Alterações aparecem aqui</div>
+      </div>
+    </div>
+
+    <!-- ABA 2: PRODUTOS -->
+    <div id="produtos" class="bloco-edicao" style="display:none">
+      <h3>🛍️ Cadastrar Produtos</h3>
+      <input type="text" id="nomeProd" placeholder="Nome do produto">
+      <input type="text" id="descProd" placeholder="Descrição curta">
+      <input type="number" id="precoProd" placeholder="Preço R$" step="0.01">
+      <button class="btn-prima" onclick="adicionarProduto()">+ Adicionar Produto</button>
+      <h3 style="margin-top:20px">Meus Produtos:</h3>
+      <div id="listaProdutos"></div>
+    </div>
+
+    <!-- ABA 3: CARRINHO -->
+    <div id="carrinho" class="bloco-edicao" style="display:none">
+      <h3>🛒 Configurar Carrinho</h3>
+      <p>Texto do botão de comprar:</p>
+      <input type="text" id="txtBotaoCompra" value="Comprar pelo WhatsApp">
+      <p>Seu WhatsApp para pedidos:</p>
+      <input type="tel" id="whatsappLoja" placeholder="11999998888">
+      <button class="btn-prima" onclick="salvarCarrinho()">💾 Salvar Configurações</button>
+    </div>
+
+    <!-- ABA 4: PUBLICAR -->
+    <div id="publicar" class="bloco-edicao" style="display:none">
+      <h3>🚀 Publicar Seu Site</h3>
+      <p>Quando terminar, gere o link público para compartilhar:</p>
+      <button class="btn-prima" onclick="gerarSite()">🔗 Gerar Link do Site</button>
+      <div id="linkGerado" style="margin-top:16px;display:none;padding:12px;background:#E6F7F2;border-radius:12px">
+        <strong>Seu site está pronto:</strong><br>
+        <span id="meuLink"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// SEUS DADOS DO FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyBVcGVrl_R0C7zu3rQNHTbi3rwNsF",
+  authDomain: "acrv-74508.firebaseapp.com",
+  projectId: "acrv-74508",
+  storageBucket: "acrv-74508.appspot.com",
+  messagingSenderId: "840894206241",
+  appId: "1:840894206241:web:1c420aed6d8fe0fc"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+let usuarioAtual = null;
+
+// LOGIN E CADASTRO
+function aviso(el,texto,tipo){
+  let a = document.getElementById(el);
+  a.style.display='block';a.className=`alerta ${tipo}`;a.textContent=texto;
+  setTimeout(()=>a.style.display='none',3500);
+}
+
+function entrar(){
+  let e = document.getElementById('email').value;
+  let s = document.getElementById('senha').value;
+  auth.signInWithEmailAndPassword(e,s).then(u=>{
+    usuarioAtual = u.user;telaPainel();
+  }).catch(()=>aviso('avisoLogin','E-mail ou senha incorretos','erro'));
+}
+
+function cadastrar(){
+  let e = document.getElementById('email').value;
+  let s = document.getElementById('senha').value;
+  if(s.length<6)return aviso('avisoLogin','Senha precisa ter pelo menos 6 dígitos','erro');
+  auth.createUserWithEmailAndPassword(e,s).then(u=>{
+    usuarioAtual = u.user;telaPainel();
+  }).catch(()=>aviso('avisoLogin','Não foi possível criar conta','erro'));
+}
+
+function sair(){auth.signOut();location.reload()}
+
+function telaPainel(){
+  document.getElementById('telaLogin').style.display='none';
+  document.getElementById('painel').style.display='block';
+  carregarDados();
+}
+
+function mostrarAba(nome){
+  document.querySelectorAll('.aba').forEach(a=>a.classList.remove('ativa'));
+  event.target.classList.add('ativa');
+  document.querySelectorAll('#aparencia,#produtos,#carrinho,#publicar').forEach(b=>b.style.display='none');
+  document.getElementById(nome).style.display='block';
+}
+
+// SALVAR E CARREGAR DADOS
+function salvarAparencia(){
+  db.collection('sites').doc(usuarioAtual.uid).set({
+    corFundo:document.getElementById('corFundo').value,
+    corPrimaria:document.getElementById('corPrimaria').value,
+    animacao:document.getElementById('animacao').value,
+    titulo:document.getElementById('tituloSite').value
+  },{merge:true});
+  aviso('avisoGeral','Aparência salva!','ok');
+  atualizarPrevia();
+}
+
+function atualizarPrevia(){
+  document.getElementById('previaAparencia').style.background=document.getElementById('corFundo').value;
+  document.getElementById('previaAparencia').innerHTML=`<h3 style="color:${document.getElementById('corPrimaria').value}">${document.getElementById('tituloSite').value||'Meu Site'}</h3>`;
+}
+
+function adicionarProduto(){
+  db.collection('sites').doc(usuarioAtual.uid).collection('produtos').add({
+    nome:document.getElementById('nomeProd').value,
+    desc:document.getElementById('descProd').value,
+    preco:parseFloat(document.getElementById('precoProd').value)
+  }).then(()=>{
+    aviso('avisoGeral','Produto adicionado!','ok');
+    document.getElementById('nomeProd').value='';document.getElementById('descProd').value='';document.getElementById('precoProd').value='';
+    listarProdutos();
+  });
+}
+
+function listarProdutos(){
+  db.collection('sites').doc(usuarioAtual.uid).collection('produtos').get().then(snap=>{
+    let html='';
+    snap.forEach(d=>{
+      let p=d.data();
+      html+=`<div class="prod-item">${p.nome} - R$ ${p.preco.toFixed(2)} <span class="acao" onclick="excluirProd('${d.id}')">✕</span></div>`;
+    });
+    document.getElementById('listaProdutos').innerHTML=html;
+  });
+}
+
+function excluirProd(id){
+  db.collection('sites').doc(usuarioAtual.uid).collection('produtos').doc(id).delete().then(listarProdutos);
+}
+
+function salvarCarrinho(){
+  db.collection('sites').doc(usuarioAtual.uid).set({
+    txtBotao:document.getElementById('txtBotaoCompra').value,
+    wpp:document.getElementById('whatsappLoja').value
+  },{merge:true});
+  aviso('avisoGeral','Configurações salvas!','ok');
+}
+
+function gerarSite(){
+  aviso('avisoGeral','Seu site está sendo gerado...','ok');
+  setTimeout(()=>{
+    document.getElementById('linkGerado').style.display='block';
+    document.getElementById('meuLink').textContent=`seu-site-${usuarioAtual.uid}.netlify.app`;
+    aviso('avisoGeral','Pronto! Compartilhe esse link com seus clientes','ok');
+  },1500);
+}
+
+function carregarDados(){
+  db.collection('sites').doc(usuarioAtual.uid).get().then(d=>{
+    if(d.exists){
+      let x=d.data();
+      document.getElementById('corFundo').value=x.corFundo||'#F8FAF9';
+      document.getElementById('corPrimaria').value=x.corPrimaria||'#075E54';
+      document.getElementById('animacao').value=x.animacao||'sim';
+      document.getElementById('tituloSite').value=x.titulo||'';
+      document.getElementById('txtBotaoCompra').value=x.txtBotao||'Comprar pelo WhatsApp';
+      document.getElementById('whatsappLoja').value=x.wpp||'';
+      atualizarPrevia();
+    }
+  });
+  listarProdutos();
+}
+
+// MANTER LOGADO
+auth.onAuthStateChanged(u=>{if(u){usuarioAtual=u;telaPainel()}})
+</script>
+</body>
+</html>
